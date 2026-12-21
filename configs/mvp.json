@@ -1,0 +1,13 @@
+{
+  "split": "dev",
+  "size": 128,
+  "initial": 5,
+  "additional": 20,
+  "dimensions": [2, 3, 4, 5, 6],
+  "counts": {"quadratic": 4, "peaks": 4, "gate": 4, "pair": 4, "null": 8},
+  "strategy_seeds": [19, 43],
+  "model": "qwen-flash",
+  "token_limit": 120000,
+  "cost_limit_cny": 99,
+  "max_output": 96
+}

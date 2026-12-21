@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.env*
+runs/
+oracle_private/
+data/
+*.csv
+!reports/schema.csv
+!reports/series.csv
+!reports/summary.csv
+!reports/results.csv
+*.sqlite*
+*.zip
+*.whl
