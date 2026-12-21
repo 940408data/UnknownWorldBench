@@ -49,6 +49,9 @@ def ask(request):
     known = {i: y for i, y in obs if y is not None}
     ids = list(known)
     y = np.array(list(known.values()))
+    goal_value = request.get("target")
+    if goal_value is not None:
+        y = -abs(y - goal_value)
     seen = [i for i, _ in obs]
     available = np.setdiff1d(np.arange(len(x)), seen)
     rng = np.random.default_rng([request["seed"], len(seen), request["role"]])
@@ -68,7 +71,7 @@ def ask(request):
     # The same four acquisition tools are available to every model role.
     criteria = [ei, mean, sd, mean + 1.8 * sd]
     rank = []
-    for position in range(3):
+    for position in range(min(3, len(available))):
         for values in criteria:
             index = int(np.argsort(-values)[position])
             if index not in rank:
@@ -83,7 +86,9 @@ def ask(request):
     role = request["role"]
     roles = ["test a mechanism", "check uncertainty", "fit the trend", "optimize and explore"]
     goal = "balance exploration and exploitation" if group == "G4" else roles[role]
-    prompt = ("Maximize a hidden response. Choose one NEW letter A through J. "
+    objective = ("Maximize a hidden response. " if goal_value is None else
+                 f"Match the observed band gap to {goal_value} eV. GP means use negative absolute error. ")
+    prompt = (objective + f"Choose one NEW letter A through {next(reversed(mapping))}. "
               "History rows [id, features..., observed y], null means no feedback. "
               "Options [letter, features..., GP mean, GP sd]. Cards are conjectures. "
               "Reply only JSON {\"choice\":\"A\",\"hypothesis\":\"short testable trend\","

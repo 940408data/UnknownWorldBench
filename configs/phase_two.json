@@ -1,0 +1,21 @@
+{
+  "version": "phase2-dev-v1",
+  "root_seed": 20261222,
+  "size": 128,
+  "holdout": 64,
+  "initial": 5,
+  "additional": 20,
+  "strategy_seeds": [19, 43],
+  "s1": {
+    "count": 6, "x_range": [0.0, 1.0], "target": 1.88, "noise": 0.006,
+    "bounds": [[1.55, 1.64], [2.25, 2.4], [0.08, 0.34]]
+  },
+  "s2": {
+    "pairs": 4, "pressure": [0.03, 30.0], "initial_max": 0.09,
+    "noise": 0.035, "initial_distance_sigma": 0.5,
+    "separation_sigma": 10.0, "detection_sigma": 5.0,
+    "temperature_K": 298.15, "capacity_max": 5.0,
+    "affinities": [0.035, 3.5], "grid_points": 32
+  },
+  "n_count": 4
+}

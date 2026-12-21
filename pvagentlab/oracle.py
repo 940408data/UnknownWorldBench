@@ -3,11 +3,14 @@ from threading import RLock
 
 
 class Oracle:
-    def __init__(self, x, y, initial, additional, feedback=True):
+    def __init__(self, x, y, initial, additional, feedback=True, *, feedback_values=None):
         if not 0 < len(initial) < len(initial) + additional <= len(x) == len(y):
             raise ValueError("bad sizes")
+        if feedback_values is not None and len(feedback_values) != len(y):
+            raise ValueError("bad feedback size")
         self.x = x
         self._y = y
+        self._feedback_values = y if feedback_values is None else feedback_values
         self._initial = tuple(initial)
         self._cap = len(initial) + additional
         self.feedback = feedback
@@ -47,7 +50,8 @@ class Oracle:
             self._reject("duplicate")
         if len(ids) > self._cap - len(self._seen):
             self._reject("exhausted")
-        result = [(i, float(self._y[i]) if initial or self.feedback else None) for i in ids]
+        values = self._y if initial else self._feedback_values
+        result = [(i, float(values[i]) if initial or self.feedback else None) for i in ids]
         self._seen.update(result)
         self.events.append({"event": "initialize" if initial else "query",
                             "observations": result, "left": self._cap - len(self._seen)})
