@@ -1,0 +1,8 @@
+{
+  "pv_csv": true,
+  "private_world": true,
+  "other_trajectory": true,
+  "network": true,
+  "no_api_key": true,
+  "non_root": true
+}

@@ -1,3 +1,57 @@
 # UnknownWorldBench
 
-A finite-pool benchmark for budgeted search, feedback adaptation and PV data feasibility.
+UnknownWorldBench is a development benchmark for budgeted search, feedback adaptation,
+mechanism-oriented prediction, and the PV-AgentLab application replay.
+
+## Phase one
+
+[第一阶段实跑报告](reports/phase_one.md) · [光伏数据审计](reports/audit_report.md) · [逐次结果](reports/results.csv)
+
+The first phase implements seeded finite-pool worlds, a trusted budgeted oracle, six
+comparison groups, a network-disabled policy worker, a metered Qwen gateway, and a
+read-only audit of the pinned Perovskite Database v1.0.1.
+
+The public reports are in `reports/`. The raw CSV, private labels, private provenance
+records, trajectory JSON, and cost ledger stay outside Git. The CSV is the Zenodo
+archive with SHA-256
+`e722ded60e6162a47b00746c6215498dcf0ce9dd004703fd01ab560dfc213ba2`.
+
+## Reproduce
+
+1. Create a Python 3.12 virtual environment and install `numpy==2.3.5`. Put the
+   [archived CSV](https://doi.org/10.5281/zenodo.5837035) in the parent directory
+   as `Perovskite_database_content_all_data.csv`, or pass the file path via
+   `--csv` for the host-file isolation check and `--input` for the audit.
+2. Build the policy image with `docker build -t uwb-policy:1 .`.
+3. Run `python -m unittest discover -s tests -v`.
+4. Run `python -m pvagentlab.runner --mode smoke`.
+
+For the complete development runs, execute these commands from a fresh checkout.
+The last three runner commands incur API charges. Each completed batch persists in
+its own directory. Reruns resume missing trajectories, subject to the original
+code and configuration fingerprint. Use a fresh directory for a new experiment.
+
+~~~sh
+python -m pvagentlab.audit
+python -m pvagentlab.runner --mode mvp
+python -m pvagentlab.runner --mode mvp --live
+python -m pvagentlab.runner --mode diagnostic --live
+python -m pvagentlab.runner --mode ranked --live
+python -m pvagentlab.reporting
+~~~
+
+The evaluator reads all four local batches to reproduce the public CSV summaries.
+The usage ledger also includes pilot calls when available. The cloud model alias
+and nonzero temperature allow variability across runs. Exact archived run commits
+are recorded in the results table. Only synthetic public observations go to Qwen.
+
+The live Qwen gateway requires `DASHSCOPE_API_KEY` and the `--live` switch. It uses a
+persistent SQLite budget ledger and a maximum of 99 CNY for the development project.
+The current reports are development evidence, not a preregistered confirmation result.
+
+## Layout
+
+`pvagentlab/worlds.py` contains development generators. `oracle.py` enforces query
+budgets. `policy.py` is executed in the isolated container. `runner.py` creates
+paired trajectories. `audit.py` screens the local PV archive. `reporting.py` replays
+trajectories before producing summaries.

@@ -29,7 +29,51 @@ UNITS = {"JV_default_PCE": "%", "JV_default_Voc": "V", "JV_default_Jsc": "mA/cm�
          "Stability_PCE_T80": "h", "JV_light_intensity": "mW/cm²",
          "JV_average_over_n_number_of_cells": "count",
          "Perovskite_deposition_thermal_annealing_temperature": "°C",
-         "Perovskite_deposition_thermal_annealing_time": "min"}
+         "Perovskite_deposition_thermal_annealing_time": "min",
+         "Perovskite_band_gap": "eV", "Perovskite_pl_max": "nm",
+         "Substrate_thickness": "mm", "Substrate_surface_roughness_rms": "nm",
+         "Cell_flexible_min_bending_radius": "cm", "Cell_semitransparent_AVT": "%",
+         "Perovskite_deposition_quenching_media_volume": "µL",
+         "JV_storage_age_of_cell": "days", "JV_scan_speed": "mV/s",
+         "JV_scan_voltage_step": "mV", "JV_preconditioning_time": "s",
+         "JV_preconditioning_potential": "V", "JV_scan_integration_time": "ms",
+         "JV_scan_delay_time": "ms", "EQE_light_bias": "mW/cm²",
+         "Stabilised_performance_measurement_time": "min",
+         "Outdoor_time_total_exposure": "days", "Outdoor_power_generated": "kWh/year/m²",
+         "Outdoor_temperature_tmodule": "°C", "Stability_lifetime_energy_yield": "kWh/m²"}
+# Field patterns reviewed against the project's extraction protocol 5.4, Master!A1:A395.
+# Retain the archive's own strings, including multi-step values and explicit units.
+UNIT_RULES = [
+    (r"_(Voc|Vmp|potential_bias_range)$", "V"),
+    (r"_(Jsc|Jmp)$", "mA/cm²"),
+    (r"_FF$", "fraction"),
+    (r"_(PCE|PCE_initial_value|relative_humidity|relative_humidity_average_value|oxygen_concentration)$", "%"),
+    (r"_PCE_(end_of_experiment|after_1000_h)$", "% of initial PCE"),
+    (r"_PCE_T(s|e|se)?(80|95)$|_time_between_jv$|_time_total_exposure$", "h"),
+    (r"_area(_total|_effective|_measured)?$", "cm²"),
+    (r"_thickness(_list)?$", "nm"),
+    (r"_temperature$|_temperature_range$", "°C"),
+    (r"_light_intensity$", "mW/cm²"),
+    (r"_annealing_time$", "min"),
+    (r"_time_until_next_deposition_step$|_solutions_age$", "h"),
+    (r"_solutions_volumes$", "mL"),
+    (r"_concentrations$|_pressure_(total|partial)$", "varies by entry"),
+    (r"_mixing_ratios$|_coefficients$", "ratio"),
+    (r"_number_of_|_average_over_n_", "count"),
+    (r"_(series|shunt)_resistance$", "Ω·cm²"),
+    (r"_passive_resistance$", "Ω"),
+    (r"_installation_(tilt|cardinal_direction)$|_flexible_cell_bending_radius$", "degrees"),
+    (r"^Ref_", "metadata"),
+]
+
+
+def unit_for(name, numeric):
+    if name in UNITS:
+        return UNITS[name]
+    for pattern, unit in UNIT_RULES:
+        if re.search(pattern, name):
+            return unit
+    return "unverified" if numeric else "text or unspecified"
 CATEGORIES = {"Ref": "reference", "Cell": "cell", "Module": "module",
               "Substrate": "substrate", "ETL": "electron transport layer",
               "HTL": "hole transport layer", "Backcontact": "back electrode",
@@ -86,7 +130,7 @@ def field(name, counts):
     present = sum(counts.values()) - sum(miss.values())
     dtype = "empty" if not present else "numeric" if numeric == present else "categorical/text"
     return dict(name=name, meaning=CATEGORIES[head] + " / " + suffix.replace("_", " "),
-                type=dtype, unit=UNITS.get(name, "unverified" if numeric else "text/NA"),
+                type=dtype, unit=unit_for(name,numeric),
                 missing_rate=round(sum(miss.values()) / sum(counts.values()), 6),
                 missing_kinds=json.dumps(miss), distinct=len(values), numeric=numeric,
                 zeros=sum(counts[v] for v in values if number(v) == 0),

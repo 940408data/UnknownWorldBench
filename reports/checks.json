@@ -1,0 +1,208 @@
+{
+  "groups": [
+    {
+      "group": "G1",
+      "units": 16,
+      "auc": 0.5728850484391161,
+      "exclude_initial": 0.5518852277242936,
+      "regret": 0.04696218315511865,
+      "null_best": 0.9569877364295476,
+      "cost": 0,
+      "fallback": 0,
+      "collisions": 0
+    },
+    {
+      "group": "G2",
+      "units": 16,
+      "auc": 0.5727973591988316,
+      "exclude_initial": 0.5655433549725857,
+      "regret": 0.07780585106603254,
+      "null_best": 0.946990891962348,
+      "cost": 0,
+      "fallback": 0,
+      "collisions": 0
+    },
+    {
+      "group": "G3",
+      "units": 16,
+      "auc": 0.8232413243231403,
+      "exclude_initial": 0.8088333580985466,
+      "regret": 0.012899429687299402,
+      "null_best": 0.9591089607692005,
+      "cost": 0,
+      "fallback": 0,
+      "collisions": 0
+    },
+    {
+      "group": "G4",
+      "units": 16,
+      "auc": 0.7330199206905199,
+      "exclude_initial": 0.7125685848627691,
+      "regret": 0.018987365721238866,
+      "null_best": 0.9554040866896183,
+      "cost": 0.24726345,
+      "fallback": 0,
+      "collisions": 0
+    },
+    {
+      "group": "G5",
+      "units": 16,
+      "auc": 0.7537306506011568,
+      "exclude_initial": 0.7340835924617826,
+      "regret": 0.01765848699231743,
+      "null_best": 0.9546920851057408,
+      "cost": 0.16743315,
+      "fallback": 0,
+      "collisions": 669
+    },
+    {
+      "group": "G6",
+      "units": 16,
+      "auc": 0.7825805218695779,
+      "exclude_initial": 0.7665491644316307,
+      "regret": 0.011330628183922914,
+      "null_best": 0.953041801877088,
+      "cost": 0.2445648,
+      "fallback": 0,
+      "collisions": 0
+    }
+  ],
+  "comparisons": {
+    "G6-G3": {
+      "delta": -0.0406608024535625,
+      "ci": [
+        -0.10192061834454871,
+        0.0021020666800678984
+      ],
+      "wins": 6,
+      "ties": 0,
+      "losses": 10
+    },
+    "G6-G4": {
+      "delta": 0.049560601179057986,
+      "ci": [
+        0.004482616674965854,
+        0.10774563245402231
+      ],
+      "wins": 11,
+      "ties": 0,
+      "losses": 5
+    },
+    "G6-G5": {
+      "delta": 0.028849871268421052,
+      "ci": [
+        -0.058497447049114984,
+        0.10772207046741374
+      ],
+      "wins": 9,
+      "ties": 0,
+      "losses": 7
+    }
+  },
+  "diagnostic": [
+    {
+      "group": "AL",
+      "feedback": true,
+      "rmse": 0.01896354394172607,
+      "value": 1.4220559395179602,
+      "both_correct": 8,
+      "pair_seeds": 8
+    },
+    {
+      "group": "AL",
+      "feedback": false,
+      "rmse": 0.5534403433907947,
+      "value": 0.9870384600314323,
+      "both_correct": 0,
+      "pair_seeds": 8
+    },
+    {
+      "group": "G4",
+      "feedback": true,
+      "rmse": 0.01939895865396473,
+      "value": 1.4224964857628246,
+      "both_correct": 8,
+      "pair_seeds": 8
+    },
+    {
+      "group": "G4",
+      "feedback": false,
+      "rmse": 0.5534403433907947,
+      "value": 0.9870384600314323,
+      "both_correct": 0,
+      "pair_seeds": 8
+    }
+  ],
+  "ranked": {
+    "auc": 0.747539030263754,
+    "outside_ranked_list": 0
+  },
+  "totals": [
+    {
+      "mode": "main",
+      "runs": 336,
+      "calls": 3360,
+      "tokens_in": 3536096,
+      "tokens_out": 85898,
+      "cost": 0.6592614,
+      "failures": 0,
+      "fallback": 0,
+      "conflicts": 669,
+      "p95_cost": 0.005005575
+    },
+    {
+      "mode": "diagnostic",
+      "runs": 64,
+      "calls": 640,
+      "tokens_in": 727485,
+      "tokens_out": 17521,
+      "cost": 0.13540425,
+      "failures": 0,
+      "fallback": 0,
+      "conflicts": 0,
+      "p95_cost": 0.005043157499999999
+    },
+    {
+      "mode": "mock",
+      "runs": 336,
+      "calls": 0,
+      "tokens_in": 0,
+      "tokens_out": 0,
+      "cost": 0,
+      "failures": 0,
+      "fallback": 0,
+      "conflicts": 674,
+      "p95_cost": 0.0
+    },
+    {
+      "mode": "ranked",
+      "runs": 56,
+      "calls": 1128,
+      "tokens_in": 857975,
+      "tokens_out": 30173,
+      "cost": 0.17395575,
+      "failures": 0,
+      "fallback": 0,
+      "conflicts": 711,
+      "p95_cost": 0.003618525
+    }
+  ],
+  "ledger": [
+    [
+      "ok",
+      5290,
+      5268061,
+      137836,
+      0.99696315
+    ]
+  ],
+  "null_check": {
+    "repeats": 10000,
+    "observed": 0.9617677286367451,
+    "expected": 0.9615384615384616,
+    "mse": 0.08330027283131256,
+    "tolerance": 0.0014803853056144251,
+    "passed": true
+  },
+  "started_optimal": 48
+}

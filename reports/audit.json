@@ -1,0 +1,80 @@
+{
+  "sha256": "e722ded60e6162a47b00746c6215498dcf0ce9dd004703fd01ab560dfc213ba2",
+  "rows": 42443,
+  "columns": 410,
+  "numeric": {
+    "JV_default_PCE": 41519,
+    "Stability_PCE_T80": 1834
+  },
+  "doi": 7358,
+  "units": {
+    "single": 28885,
+    "average": 13550,
+    "unknown": 8
+  },
+  "flow": {
+    "screened": 37509,
+    "incomplete_background": 235,
+    "missing_or_invalid_JV": 968,
+    "incomplete_protocol": 2315,
+    "invalid_doi": 4,
+    "composition_assumption": 1412
+  },
+  "series": 15120,
+  "varied": 2081,
+  "near_cross_doi": 816,
+  "screened_doi": 6604,
+  "eligible_doi": 1618,
+  "design_counts": {
+    "49": 1,
+    "40": 1,
+    "22": 1,
+    "20": 1,
+    "19": 4,
+    "18": 1,
+    "17": 2,
+    "16": 5,
+    "15": 3,
+    "14": 4,
+    "13": 6,
+    "12": 8,
+    "11": 6,
+    "10": 19,
+    "9": 29,
+    "8": 42,
+    "7": 75,
+    "6": 148,
+    "5": 260,
+    "4": 387,
+    "3": 357,
+    "2": 1099,
+    "1": 12661
+  },
+  "duplicate_rows": 15851,
+  "threshold": {
+    "5": [
+      616,
+      553
+    ],
+    "10": [
+      62,
+      59
+    ],
+    "15": [
+      19,
+      18
+    ],
+    "20": [
+      4,
+      4
+    ],
+    "25": [
+      2,
+      2
+    ],
+    "30": [
+      2,
+      2
+    ]
+  }
+}
