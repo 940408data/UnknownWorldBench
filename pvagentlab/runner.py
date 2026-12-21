@@ -12,7 +12,7 @@ import time
 
 import numpy as np
 
-from .broker import Broker, Limit
+from .broker import Broker, Limit, MODEL_RATES
 from .isolation import Worker, verify
 from .oracle import Oracle
 from .policy import posterior
@@ -79,7 +79,7 @@ def decide(answer, broker, run, seed, rng, ranked=False):
 
 
 def run_one(world, group, seed, config, broker, target, commit, feedback=True, ranked=False):
-    run = target.stem
+    run = f"{target.parent.name}/{target.stem}"
     budget, m = config["additional"], config["initial"]
     oracle = Oracle(world.x, world.y, world.initial, budget, feedback)
     initial = oracle.initialize(world.initial)
@@ -149,7 +149,7 @@ def run_one(world, group, seed, config, broker, target, commit, feedback=True, r
         metrics["sign_correct"] = bool((mu.mean() > base.mean()) == world.name.endswith("-1"))
     result = dict(run=run, commit=commit, world=world.name, family=world.family,
                   pair=world.pair, seed=seed, group=group, initial=initial, feedback=feedback,
-                  model="qwen-flash" if broker and group in ("G4","G5","G6") else
+                  model=broker.model if broker and group in ("G4","G5","G6") else
                         ("mock" if group in ("G4","G5","G6") else "numeric"),
                   records=records, recommendation=best_id, stopped=stopped,
                   seconds=time.monotonic()-start, metrics=metrics)
@@ -163,9 +163,17 @@ def main():
     cli.add_argument("--live", action="store_true")
     cli.add_argument("--workers", type=int, default=4)
     cli.add_argument("--csv", default="../Perovskite_database_content_all_data.csv")
-    cli.add_argument("--mode", choices=["smoke", "pilot", "mvp", "diagnostic", "ranked"], default="smoke")
+    cli.add_argument("--mode", choices=["smoke", "pilot", "mvp", "diagnostic", "ranked", "compare"],
+                     default="smoke")
+    cli.add_argument("--model", choices=sorted(MODEL_RATES))
     args = cli.parse_args()
     config = json.loads(Path("configs/mvp.json").read_text())
+    if args.model:
+        config["model"] = args.model
+    if args.mode == "compare" and not args.live:
+        cli.error("compare requires --live")
+    if args.model and (not args.live or args.mode not in ("pilot", "compare")):
+        cli.error("--model requires --live and --mode pilot or compare")
     worlds = list(generate(config))
     groups = ["G1","G2","G3","G4","G5","G6"]
     seeds = config["strategy_seeds"]
@@ -175,6 +183,8 @@ def main():
         seeds = seeds[:1]
     if args.mode == "pilot":
         worlds, seeds = worlds[:1], seeds[:1]
+    if args.mode == "compare" or (args.mode == "pilot" and args.model):
+        groups = ["G4", "G5", "G6"]
     if args.mode == "diagnostic":
         worlds, groups, conditions = [w for w in worlds if w.pair], ["AL", "G4"], [True, False]
     if args.mode == "ranked":
@@ -182,6 +192,8 @@ def main():
             cli.error("ranked G5 sensitivity requires --live")
         groups = ["G5"]
     folder = Path("runs", ("live-" if args.live else "mock-") + args.mode + "-v2")
+    if args.model or args.mode == "compare":
+        folder = folder.with_name(f"{folder.name}-{config['model']}")
     folder.mkdir(parents=True, exist_ok=True)
     check = dict(isolation=verify(args.csv), null=null_check())
     if not check["null"]["passed"]:
@@ -189,7 +201,7 @@ def main():
     commit = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
     print(check, flush=True)
     broker = Broker(config, "runs/cost.sqlite") if args.live else None
-    fingerprint = hashlib.sha256(Path("configs/mvp.json").read_bytes())
+    fingerprint = hashlib.sha256(json.dumps(config, sort_keys=True).encode())
     for file in sorted(Path("pvagentlab").glob("*.py")):
         if file.stem in {"audit", "reporting"}:
             continue

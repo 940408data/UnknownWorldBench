@@ -45,6 +45,20 @@ The usage ledger also includes pilot calls when available. The cloud model alias
 and nonzero temperature allow variability across runs. Exact archived run commits
 are recorded in the results table. Only synthetic public observations go to Qwen.
 
+To compare Qwen4-Max and DeepSeek with the archived phase-one experiment, run the
+commands below from the same checkout used for the completed phase-one MVP.
+This reuses its numeric baselines and qwen-flash trajectories.
+
+~~~sh
+python -m pvagentlab.runner --mode compare --live --model qwen4-max
+python -m pvagentlab.runner --mode compare --live --model deepseek-v4.1-flash-1214
+python -m pvagentlab.reporting --compare qwen4-max deepseek-v4.1-flash-1214
+~~~
+
+The follow-up uses the same worlds, strategy seeds, turn budget, prompt rendering,
+temperature, and output limit. Both models share the same metering database.
+DeepSeek estimates use the Beijing peak price throughout.
+
 The live Qwen gateway requires `DASHSCOPE_API_KEY` and the `--live` switch. It uses a
 persistent SQLite budget ledger and a maximum of 99 CNY for the development project.
 The current reports are development evidence, not a preregistered confirmation result.

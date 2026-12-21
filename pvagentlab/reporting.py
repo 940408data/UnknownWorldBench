@@ -1,4 +1,5 @@
 """Replay every private trajectory before producing shareable development summaries."""
+import argparse
 from collections import defaultdict
 from contextlib import closing
 import json
@@ -10,6 +11,7 @@ import statistics
 import numpy as np
 
 from .audit import write
+from .broker import MODEL_RATES
 from .policy import posterior
 from .runner import score, visible, schedule
 from .worlds import generate, null_check
@@ -56,10 +58,15 @@ def verify_trace(world, run, config):
     return result
 
 
-def extract(folder, config, worlds, diagnostic=False, mock=False, ranked=False):
+AGENT_GROUPS = ("G4", "G5", "G6")
+
+
+def extract(folder, config, worlds, diagnostic=False, mock=False, ranked=False, model=None):
     groups = ["AL","G4"] if diagnostic else [f"G{i}" for i in range(1,7)]
     if ranked:
         groups = ["G5"]
+    if model:
+        groups = AGENT_GROUPS
     expected = {(w.name,s,g,f) for w in worlds.values() if not diagnostic or w.pair
                 for s in config["strategy_seeds"] for g in groups
                 for f in ([True,False] if diagnostic else [True])}
@@ -81,8 +88,14 @@ def extract(folder, config, worlds, diagnostic=False, mock=False, ranked=False):
                     require(event["id"] == first_free, "blind reserve order mismatch")
                 used.add(event["id"])
         calls = [c for event in r["records"] for c in event["calls"]]
-        if r["group"] in ("G4","G5","G6") and not mock:
-            require(r["model"] == "qwen-flash" and len(calls) >= config["additional"], "missing live calls")
+        if r["group"] in AGENT_GROUPS and not mock:
+            requested = model or "qwen-flash"
+            require(r["model"] == requested and len(calls) >= config["additional"],
+                    f"missing live calls for {requested}")
+            if model:
+                for call in calls:
+                    require(call.get("reasoning_tokens") in (0, None),
+                            f"unexpected thinking tokens in {path.name}")
         else:
             require(not calls, "unexpected model calls")
         results.append(dict(mode=folder.name, world=w.name, unit=w.pair or w.name,
@@ -98,6 +111,11 @@ def extract(folder, config, worlds, diagnostic=False, mock=False, ranked=False):
                             conflicts=sum(a["proposed"] != a["id"] for a in r["records"]),
                             outside_ranked_list=tool_reserves if ranked else "",
                             trace=",".join(str(a["id"]) for a in r["records"])))
+        if model:
+            results[-1].update(
+                response_models="|".join(sorted({c["model"] for c in calls if c["status"] == "ok"})),
+                format_errors=sum(bool(c.get("format_error")) for c in calls),
+                call_seconds=sum(c["latency"] for c in calls))
     require(not expected, f"missing {len(expected)} traces")
     return results
 
@@ -113,9 +131,77 @@ def average(rows, key):
     return statistics.mean(values(rows, key).values())
 
 
+def paired_auc(left, right):
+    left_units, right_units = values(left, "auc"), values(right, "auc")
+    require(left_units.keys() == right_units.keys(), "unpaired evaluation units")
+    differences = np.array([left_units[key] - right_units[key] for key in sorted(left_units)])
+    samples = np.random.default_rng(701).choice(
+        differences, (10000, len(differences))).mean(axis=1)
+    return dict(delta=float(differences.mean()),
+                ci=np.quantile(samples, [.025, .975]).tolist(),
+                wins=int(sum(differences > 1e-10)),
+                ties=int(sum(abs(differences) <= 1e-10)),
+                losses=int(sum(differences < -1e-10)))
+
+
+def report_model_comparison(config, worlds, models):
+    runs, reports = Path("runs"), Path("reports")
+    reference = extract(runs / "live-mvp-v2", config, worlds)
+    new_runs = [row for model in models
+                for row in extract(runs / f"live-compare-v2-{model}", config, worlds, model=model)]
+    for row in new_runs:
+        del row["trace"]
+    write(reports / "model_comparison_runs.csv", new_runs)
+    grouped = defaultdict(list)
+    for row in reference + new_runs:
+        grouped[row["model"], row["group"]].append(row)
+    summary, learn = [], {}
+    for (model, group), rows in grouped.items():
+        structured = [row for row in rows if row["family"] != "null"]
+        learn[model, group] = structured
+        null = [row for row in rows if row["family"] == "null"]
+        calls = sum(row["calls"] for row in rows)
+        summary.append(dict(model=model, group=group, runs=len(rows),
+                            units=len(values(structured, "auc")), auc=average(structured, "auc"),
+                            auc_without_initial_optima=average(
+                                [row for row in structured if not row["started_optimal"]], "auc"),
+                            regret=average(structured, "regret"), null_best=average(null, "best"),
+                            calls=calls, tokens_in=sum(row["tokens_in"] for row in rows),
+                            tokens_out=sum(row["tokens_out"] for row in rows),
+                            cost_cny=sum(row["cost"] for row in rows),
+                            api_errors=sum(row["failures"] for row in rows),
+                            fallbacks=sum(row["fallback"] for row in rows),
+                            conflicts=sum(row["conflicts"] for row in rows),
+                            format_errors=sum(row["format_errors"] for row in rows) if model in models else None,
+                            mean_call_seconds=sum(row["call_seconds"] for row in rows) / calls
+                            if model in models else None))
+    comparisons = {}
+    for model in ("qwen-flash", *models):
+        for group in AGENT_GROUPS:
+            current = learn[model, group]
+            for ref_model, ref_group in [("numeric", "G3"), ("qwen-flash", group),
+                                         (model, "G4"), (model, "G5")]:
+                if model == ref_model and group == ref_group:
+                    continue
+                label = f"{model} {group} − {ref_model} {ref_group}"
+                comparisons[label] = paired_auc(current, learn[ref_model, ref_group])
+    output = dict(groups=summary, comparisons=comparisons)
+    (reports / "model_comparison.json").write_text(
+        json.dumps(output, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    for row in summary:
+        print(row["model"], row["group"], f"AUC {row['auc']:.4f}",
+              f"regret {row['regret']:.4f}", f"cost {row['cost_cny']:.4f} CNY")
+
+
 def main():
+    cli = argparse.ArgumentParser()
+    cli.add_argument("--compare", nargs="+", choices=sorted(MODEL_RATES.keys() - {"qwen-flash"}))
+    args = cli.parse_args()
     config = json.loads(Path("configs/mvp.json").read_text())
     worlds = {w.name:w for w in generate(config)}
+    if args.compare:
+        report_model_comparison(config, worlds, dict.fromkeys(args.compare))
+        return
     runs = Path("runs")
     reports = Path("reports")
     reports.mkdir(exist_ok=True)

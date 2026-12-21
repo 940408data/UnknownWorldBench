@@ -10,6 +10,7 @@ data/
 !reports/series.csv
 !reports/summary.csv
 !reports/results.csv
+!reports/model_comparison_runs.csv
 *.sqlite*
 *.zip
 *.whl
