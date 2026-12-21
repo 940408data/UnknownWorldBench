@@ -74,23 +74,25 @@ def ask(request):
             if index not in rank:
                 rank.append(index)
     rank.extend(i for i in range(len(available)) if i not in rank)
-    options = [[int(available[j]), *x[available[j]].round(3).tolist(),
-                round(float(mean[j]), 4), round(float(sd[j]), 4)] for j in rank[:10]]
+    mapping = {letter: int(available[j]) for letter, j in zip("ABCDEFGHIJ", rank)}
+    options = [[letter, *x[available[j]].round(3).tolist(),
+                round(float(mean[j]), 4), round(float(sd[j]), 4)]
+               for letter, j in zip(mapping, rank)]
     history = [[i, *x[i].round(3).tolist(), None if v is None else round(v, 4)]
                for i, v in obs]
     role = request["role"]
     roles = ["test a mechanism", "check uncertainty", "fit the trend", "optimize and explore"]
     goal = "balance exploration and exploitation" if group == "G4" else roles[role]
-    prompt = ("Maximize a hidden response over a finite pool. Choose one listed ID. "
+    prompt = ("Maximize a hidden response. Choose one NEW letter A through J. "
               "History rows [id, features..., observed y], null means no feedback. "
-              "Options [id, features..., GP mean, GP sd]. Cards are conjectures. "
-              "Reply only JSON {\"id\":integer,\"hypothesis\":\"short testable trend\","
+              "Options [letter, features..., GP mean, GP sd]. Cards are conjectures. "
+              "Reply only JSON {\"choice\":\"A\",\"hypothesis\":\"short testable trend\","
               "\"direction\":\"up/down\"}. "
               + json.dumps(dict(role=goal, remaining=request["left"], history=history,
                                 options=options, cards=request["cards"]), separators=(",", ":")))
     default = int(available[np.argmax(criteria[role])])
     return {"rank": available[rank].tolist(), "prompt": prompt, "default": default,
-            "allowed": [opt[0] for opt in options]}
+            "mapping": mapping}
 
 
 def isolation_check(paths):

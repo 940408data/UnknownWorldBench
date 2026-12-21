@@ -62,11 +62,11 @@ def decide(answer, broker, run, seed, rng):
             continue
         try:
             card = json.loads(reply[reply.index("{"):reply.rindex("}") + 1])
-            candidate = card["id"]
-            if type(candidate) is int and candidate in answer["allowed"]:
+            candidate = answer["mapping"][card["choice"].strip().upper()]
+            if candidate in answer["rank"]:
                 return candidate, calls, {"hypothesis": str(card.get("hypothesis", ""))[:100],
                                           "direction": str(card.get("direction", ""))[:12]}, False
-        except (TypeError, KeyError, ValueError):
+        except (TypeError, KeyError, ValueError, AttributeError):
             pass
         info["format_error"] = True
     return rng.choice(answer["rank"]), calls, None, True
@@ -164,7 +164,7 @@ def main():
         worlds, seeds = worlds[:1], seeds[:1]
     if args.mode == "diagnostic":
         worlds, groups, conditions = [w for w in worlds if w.pair], ["AL", "G4"], [True, False]
-    folder = Path("runs", ("live-" if args.live else "mock-") + args.mode)
+    folder = Path("runs", ("live-" if args.live else "mock-") + args.mode + "-v2")
     folder.mkdir(parents=True, exist_ok=True)
     check = dict(isolation=verify(args.csv), null=null_check())
     if not check["null"]["passed"]:
@@ -174,6 +174,8 @@ def main():
     broker = Broker(config, "runs/cost.sqlite") if args.live else None
     fingerprint = hashlib.sha256(Path("configs/mvp.json").read_bytes())
     for file in sorted(Path("pvagentlab").glob("*.py")):
+        if file.stem in {"audit", "reporting"}:
+            continue
         fingerprint.update(file.read_bytes())
     stamp = folder / "fingerprint"
     if stamp.exists() and stamp.read_text() != fingerprint.hexdigest():
