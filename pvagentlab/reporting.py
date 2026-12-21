@@ -2,6 +2,7 @@
 import argparse
 from collections import defaultdict
 from contextlib import closing
+from itertools import combinations
 import json
 from pathlib import Path
 import shutil
@@ -114,6 +115,7 @@ def extract(folder, config, worlds, diagnostic=False, mock=False, ranked=False, 
         if model:
             results[-1].update(
                 response_models="|".join(sorted({c["model"] for c in calls if c["status"] == "ok"})),
+                output_limit_hits=sum(c.get("finish_reason") == "length" for c in calls),
                 format_errors=sum(bool(c.get("format_error")) for c in calls),
                 call_seconds=sum(c["latency"] for c in calls))
     require(not expected, f"missing {len(expected)} traces")
@@ -173,6 +175,8 @@ def report_model_comparison(config, worlds, models):
                             fallbacks=sum(row["fallback"] for row in rows),
                             conflicts=sum(row["conflicts"] for row in rows),
                             format_errors=sum(row["format_errors"] for row in rows) if model in models else None,
+                            output_limit_hits=sum(row["output_limit_hits"] for row in rows)
+                            if model in models else None,
                             mean_call_seconds=sum(row["call_seconds"] for row in rows) / calls
                             if model in models else None))
     comparisons = {}
@@ -185,6 +189,10 @@ def report_model_comparison(config, worlds, models):
                     continue
                 label = f"{model} {group} − {ref_model} {ref_group}"
                 comparisons[label] = paired_auc(current, learn[ref_model, ref_group])
+    for left, right in combinations(models, 2):
+        for group in AGENT_GROUPS:
+            label = f"{left} {group} − {right} {group}"
+            comparisons[label] = paired_auc(learn[left, group], learn[right, group])
     output = dict(groups=summary, comparisons=comparisons)
     (reports / "model_comparison.json").write_text(
         json.dumps(output, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

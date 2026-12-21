@@ -1,3 +1,4 @@
+import io
 import json
 import os
 from concurrent.futures import ThreadPoolExecutor
@@ -148,6 +149,28 @@ class PolicyTest(unittest.TestCase):
             Broker(cfg,path).reserve("r","x")
             with self.assertRaises(Limit):
                 Broker(cfg,path).reserve("other","x")
+
+    def test_model_comparison_uses_model_specific_prices(self):
+        def response(request, timeout):
+            body = json.loads(request.data)
+            self.assertEqual(body["max_tokens"], 96)
+            self.assertFalse(body["enable_thinking"])
+            return io.BytesIO(json.dumps({
+                "model": body["model"],
+                "choices": [{"message": {"content": "{}"}, "finish_reason": "stop"}],
+                "usage": {"prompt_tokens": 100, "completion_tokens": 20},
+            }).encode())
+
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, DASHSCOPE_API_KEY="test"):
+            path = Path(temp, "test.sqlite")
+            with patch("pvagentlab.broker.urllib.request.urlopen", side_effect=response):
+                for model, expected in (("qwen4-max", 0.0016), ("deepseek-v4.1-flash-1214", 0.00036)):
+                    with self.subTest(model=model):
+                        broker = Broker(dict(CONFIG, model=model), path)
+                        _, result = broker.call(model, "test", 19)
+                        self.assertEqual(result["model"], model)
+                        self.assertEqual(result["status"], "ok")
+                        self.assertAlmostEqual(result["cost_cny"], expected)
 
     def test_audit(self):
         self.assertEqual(clean("Unknown"),"")
