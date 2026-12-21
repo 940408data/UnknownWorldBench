@@ -6,6 +6,7 @@ import sqlite3
 import time
 import urllib.error
 import urllib.request
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -29,7 +30,7 @@ class Broker:
             raise ValueError("Review pricing for this model")
         if not os.environ.get("DASHSCOPE_API_KEY"):
             raise RuntimeError("DASHSCOPE_API_KEY required")
-        with sqlite3.connect(path) as db:
+        with closing(sqlite3.connect(path)) as db, db:
             db.execute("""CREATE TABLE IF NOT EXISTS calls(
                 run TEXT, ts TEXT, digest TEXT, cost REAL, tokens INTEGER,
                 model TEXT, input INTEGER, output INTEGER, status TEXT, latency REAL)""")
@@ -41,7 +42,7 @@ class Broker:
             raise Limit("oversized request")
         amount = bound * INPUT + self.max_output * OUTPUT
         digest = hashlib.sha256(prompt.encode()).hexdigest()
-        with sqlite3.connect(self.path, timeout=60) as db:
+        with closing(sqlite3.connect(self.path, timeout=60)) as db, db:
             db.execute("BEGIN IMMEDIATE")
             spent = db.execute("SELECT coalesce(sum(cost),0) FROM calls").fetchone()[0]
             used = db.execute("SELECT coalesce(sum(tokens),0) FROM calls WHERE run=?",
@@ -77,7 +78,7 @@ class Broker:
         except (OSError, ValueError, KeyError, IndexError, TypeError) as exc:
             status = type(exc).__name__
         latency = time.monotonic() - start
-        with sqlite3.connect(self.path, timeout=60) as db:
+        with closing(sqlite3.connect(self.path, timeout=60)) as db, db:
             db.execute("""UPDATE calls SET cost=?,input=?,output=?,status=?,model=?,
                         latency=?, tokens=CASE WHEN ?='ok' THEN ? ELSE tokens END
                         WHERE rowid=?""", (amount, tokens_in, tokens_out, status, model,

@@ -46,7 +46,7 @@ def visible(group, initial, records, role):
     return history, cards
 
 
-def decide(answer, broker, run, seed, rng):
+def decide(answer, broker, run, seed, rng, ranked=False):
     if "prompt" not in answer:
         return answer["rank"][0], [], None, False
     if broker is None:
@@ -62,7 +62,13 @@ def decide(answer, broker, run, seed, rng):
             continue
         try:
             card = json.loads(reply[reply.index("{"):reply.rindex("}") + 1])
-            candidate = answer["mapping"][card["choice"].strip().upper()]
+            choice = card["choice"].strip().upper()
+            if ranked:
+                if sorted(choice) != sorted(answer["mapping"]):
+                    raise ValueError("expected permutation")
+                answer["reserves"] = [answer["mapping"][letter] for letter in choice]
+                choice = choice[0]
+            candidate = answer["mapping"][choice]
             if candidate in answer["rank"]:
                 return candidate, calls, {"hypothesis": str(card.get("hypothesis", ""))[:100],
                                           "direction": str(card.get("direction", ""))[:12]}, False
@@ -72,7 +78,7 @@ def decide(answer, broker, run, seed, rng):
     return rng.choice(answer["rank"]), calls, None, True
 
 
-def run_one(world, group, seed, config, broker, target, commit, feedback=True):
+def run_one(world, group, seed, config, broker, target, commit, feedback=True, ranked=False):
     run = target.stem
     budget, m = config["additional"], config["initial"]
     oracle = Oracle(world.x, world.y, world.initial, budget, feedback)
@@ -92,8 +98,14 @@ def run_one(world, group, seed, config, broker, target, commit, feedback=True):
             request = dict(x=public["x"], group=group, role=role, history=history,
                            cards=cards, left=budget-turn, seed=seed)
             answer = worker.call(request)
+            if ranked:
+                answer["prompt"] = answer["prompt"].replace(
+                    "Choose one NEW letter A through J.",
+                    "Rank all ten options, best first. choice must be a permutation of "
+                    "ABCDEFGHIJ, exactly ten letters, no spaces. Hypothesis refers to first."
+                ).replace('"choice":"A"', '"choice":"ABCDEFGHIJ"')
             try:
-                proposal, calls, card, fallback = decide(answer, broker, run, seed + 3*turn, rng)
+                proposal, calls, card, fallback = decide(answer, broker, run, seed + 3*turn, rng, ranked)
             except Limit as limit:
                 stopped = str(limit)
                 break
@@ -101,7 +113,8 @@ def run_one(world, group, seed, config, broker, target, commit, feedback=True):
             if candidate not in available:
                 if group != "G5":
                     raise RuntimeError("unexpected duplicate")
-                candidate = next(i for i in answer["rank"] if i in available)
+                reserves = answer.get("reserves", []) + answer["rank"]
+                candidate = next(i for i in reserves if i in available)
                 card = None
             available.remove(candidate)
             _, value = oracle.query([candidate])[0]
@@ -114,7 +127,7 @@ def run_one(world, group, seed, config, broker, target, commit, feedback=True):
                 best_id, best = candidate, value
             records.append(dict(turn=turn+1, agent=role, proposed=proposal, id=candidate,
                                 value=value, left=budget-turn-1, visible=[i for i, _ in history],
-                                card=card, calls=calls, fallback=fallback,
+                                card=card, calls=calls, fallback=fallback, reserves=answer.get("reserves"),
                                 timestamp=datetime.now(timezone.utc).isoformat()))
     seen = oracle.status()["seen"]
     known = [i for i, v in seen.items() if v is not None]
@@ -150,7 +163,7 @@ def main():
     cli.add_argument("--live", action="store_true")
     cli.add_argument("--workers", type=int, default=4)
     cli.add_argument("--csv", default="../Perovskite_database_content_all_data.csv")
-    cli.add_argument("--mode", choices=["smoke", "pilot", "mvp", "diagnostic"], default="smoke")
+    cli.add_argument("--mode", choices=["smoke", "pilot", "mvp", "diagnostic", "ranked"], default="smoke")
     args = cli.parse_args()
     config = json.loads(Path("configs/mvp.json").read_text())
     worlds = list(generate(config))
@@ -164,6 +177,10 @@ def main():
         worlds, seeds = worlds[:1], seeds[:1]
     if args.mode == "diagnostic":
         worlds, groups, conditions = [w for w in worlds if w.pair], ["AL", "G4"], [True, False]
+    if args.mode == "ranked":
+        if not args.live:
+            cli.error("ranked G5 sensitivity requires --live")
+        groups = ["G5"]
     folder = Path("runs", ("live-" if args.live else "mock-") + args.mode + "-v2")
     folder.mkdir(parents=True, exist_ok=True)
     check = dict(isolation=verify(args.csv), null=null_check())
@@ -178,6 +195,11 @@ def main():
             continue
         fingerprint.update(file.read_bytes())
     stamp = folder / "fingerprint"
+    expected = {f"{args.mode}-{w.name}-{g}-{s}-{int(f)}.json"
+                for w in worlds for g in groups for s in seeds for f in conditions}
+    if stamp.exists() and expected == {p.name for p in folder.glob("*.json")}:
+        print("Complete existing batch; use reporting to validate recorded traces.")
+        return
     if stamp.exists() and stamp.read_text() != fingerprint.hexdigest():
         raise RuntimeError("Code/config changed: use a fresh run directory")
     stamp.write_text(fingerprint.hexdigest())
@@ -191,7 +213,7 @@ def main():
                         target = folder / (key + ".json")
                         if not target.exists():
                             jobs.append(pool.submit(run_one, world, group, seed, config,
-                                                    broker, target, commit, feedback))
+                                                    broker, target, commit, feedback, args.mode == "ranked"))
         for done, f in enumerate(as_completed(jobs), 1):
             try:
                 f.result()
