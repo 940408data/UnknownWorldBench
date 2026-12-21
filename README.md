@@ -3,6 +3,10 @@
 UnknownWorldBench is a development benchmark for budgeted search, feedback adaptation,
 mechanism-oriented prediction, and the PV-AgentLab application replay.
 
+## 研究接续
+
+[第一阶段交接摘要](reports/phase_one_handoff.md) · [第二阶段规划与任务书](reports/phase_two_plan.md)
+
 ## Phase one
 
 [第一阶段实跑报告](reports/phase_one.md) · [光伏数据审计](reports/audit_report.md) · [逐次结果](reports/results.csv)
