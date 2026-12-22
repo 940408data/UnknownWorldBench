@@ -162,7 +162,7 @@ def main():
     cli = argparse.ArgumentParser()
     cli.add_argument("--live", action="store_true")
     cli.add_argument("--workers", type=int, default=4)
-    cli.add_argument("--csv", default="../Perovskite_database_content_all_data.csv")
+    cli.add_argument("--csv", default="data/raw/Perovskite_database_content_all_data.csv")
     cli.add_argument("--mode", choices=["smoke", "pilot", "mvp", "diagnostic", "ranked", "compare"],
                      default="smoke")
     cli.add_argument("--model", choices=sorted(MODEL_RATES))

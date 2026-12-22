@@ -4,13 +4,15 @@ __pycache__/
 .env*
 runs/
 oracle_private/
-data/
+data/*
+!data/raw/
 *.csv
 !reports/schema.csv
 !reports/series.csv
 !reports/summary.csv
 !reports/results.csv
 !reports/model_comparison_runs.csv
+!data/raw/Perovskite_database_content_all_data.csv
 *.sqlite*
 *.zip
 *.whl

@@ -266,7 +266,7 @@ def main():
                         default="smoke")
     parser.add_argument("--replay", action="store_true")
     parser.add_argument("--workers", type=int, default=6)
-    parser.add_argument("--csv", type=Path, default=Path("../Perovskite_database_content_all_data.csv"))
+    parser.add_argument("--csv", type=Path, default=Path("data/raw/Perovskite_database_content_all_data.csv"))
     args = parser.parse_args()
     config_path = Path("configs/phase_two.json")
     config = json.loads(config_path.read_text())

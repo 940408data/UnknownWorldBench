@@ -243,7 +243,7 @@ def audit(source, dest):
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
-    parser.add_argument("--input", type=Path, default=Path("../Perovskite_database_content_all_data.csv"))
+    parser.add_argument("--input", type=Path, default=Path("data/raw/Perovskite_database_content_all_data.csv"))
     parser.add_argument("--output", type=Path, default=Path("runs/audit"))
     args = parser.parse_args()
     audit(args.input, args.output)

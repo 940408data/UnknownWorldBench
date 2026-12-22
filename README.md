@@ -15,16 +15,16 @@ The first phase implements seeded finite-pool worlds, a trusted budgeted oracle,
 comparison groups, a network-disabled policy worker, a metered Qwen gateway, and a
 read-only audit of the pinned Perovskite Database v1.0.1.
 
-The public reports are in `reports/`. The raw CSV, private labels, private provenance
-records, trajectory JSON, and cost ledger stay outside Git. The CSV is the Zenodo
-archive with SHA-256
-`e722ded60e6162a47b00746c6215498dcf0ce9dd004703fd01ab560dfc213ba2`.
+The public reports are in `reports/`. Private labels, private provenance records,
+trajectory JSON, and the cost ledger stay outside Git. The pinned raw CSV is tracked
+at `data/raw/Perovskite_database_content_all_data.csv`; it is the Zenodo archive with
+SHA-256 `e722ded60e6162a47b00746c6215498dcf0ce9dd004703fd01ab560dfc213ba2`.
 
 ## Reproduce
 
-1. Create a Python 3.12 virtual environment and install `numpy==2.3.5`. Put the
-   [archived CSV](https://doi.org/10.5281/zenodo.5837035) in the parent directory
-   as `Perovskite_database_content_all_data.csv`, or pass the file path via
+1. Create a Python 3.12 virtual environment and install `numpy==2.3.5`. The pinned
+   raw CSV ([Zenodo archive](https://doi.org/10.5281/zenodo.5837035)) is tracked at
+   `data/raw/Perovskite_database_content_all_data.csv`; pass a different path via
    `--csv` for the host-file isolation check and `--input` for the audit.
 2. Build the policy image with `docker build -t uwb-policy:1 .`.
 3. Run `python -m unittest discover -s tests -v`.
