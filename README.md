@@ -15,6 +15,25 @@ The first phase implements seeded finite-pool worlds, a trusted budgeted oracle,
 comparison groups, a network-disabled policy worker, a metered Qwen gateway, and a
 read-only audit of the pinned Perovskite Database v1.0.1.
 
+## Phase two
+
+[开发报告](reports/phase_two.md) · [科学模型卡](reports/phase_two_model_cards.md) ·
+[光伏来源审查](reports/phase_two_pv_sources.md) · [汇总数据](reports/phase_two_results.json)
+
+The WP5 batches contain independent scientific development worlds, fixed-feedback
+controls, collaboration ablations, and source-traceable PV retrieval pools.
+Results are development evidence. Private task values, source-row mappings, model
+decision journals, and individual trajectories are retained in the ignored `runs/`
+directory.
+
+Given the archived runs, validate their accounting, feedback, visibility, PCE
+provenance and scores with `python tests/verify_phase_two.py`. Rebuild the public
+summary with `python tests/summarize_phase_two.py`. Replay an existing live batch
+without making API calls using, for example,
+`python -m pvagentlab.phase_two_live --batch main --replay`.
+Starting a live batch without `--replay` incurs API charges and requires
+`DASHSCOPE_API_KEY`; the metering ledger is shared with phase one.
+
 The public reports are in `reports/`. Private labels, private provenance records,
 trajectory JSON, and the cost ledger stay outside Git. The pinned raw CSV is tracked
 at `data/raw/Perovskite_database_content_all_data.csv`; it is the Zenodo archive with

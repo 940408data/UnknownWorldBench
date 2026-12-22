@@ -38,7 +38,7 @@ def science_fit(task, ids, values, display, config):
     return models[mechanism - 1], models[task.mechanism - 1], (mechanism, abs(models[0] - models[1]))
 
 
-def execute(task, group, seed, condition, config, ask_worker):
+def execute(task, group, seed, condition, config, ask_worker, decider=None):
     permutation = feedback_map(task, seed, condition)
     oracle = Oracle(task.x, task.observed, task.initial, task.budget, condition != "F2",
                     feedback_values=task.observed[permutation])
@@ -70,7 +70,30 @@ def execute(task, group, seed, condition, config, ask_worker):
             answer = ask_worker(dict(x=public_x, group="G6" if ablation else group, role=role,
                                      history=history, cards=cards, left=task.budget - turn,
                                      seed=seed, target=task.target))
-        proposal = answer["default"] if "default" in answer else answer["rank"][0]
+        decision = None
+        if decider is not None and "prompt" in answer:
+            if task.family == "S1":
+                context = ("The feature is the bromide fraction x between 0 and 1. "
+                           "The observation is a simulated band gap in eV. "
+                           "A quadratic bowing curve describes the unknown composition dependence. ")
+            elif task.family == "S2":
+                context = ("The feature z is normalized log pressure, with pressure in bar equal to "
+                           "exp(log(0.03) + z * log(1000)). Observations are simulated uptake "
+                           "in arbitrary units at fixed temperature. The response follows either "
+                           "a one-site or two-site Langmuir isotherm with unknown parameters. ")
+            elif task.family == "P2":
+                context = ("The five features are nominal Cs, FA, MA, Br and I fractions. "
+                           "Observations are published power conversion efficiencies in percent. "
+                           "Select a candidate with high efficiency. ")
+            else:
+                context = ""
+            answer["prompt"] = context + answer["prompt"]
+            decision = decider(answer, turn)
+            proposal = decision["proposal"]
+            if proposal not in answer["rank"]:
+                raise ValueError("model proposal is outside the visible ranking")
+        else:
+            proposal = answer["default"] if "default" in answer else answer["rank"][0]
         conflict = proposal not in available
         candidate = next(i for i in answer["rank"] if i in available) if conflict else proposal
         available.remove(candidate)
@@ -81,13 +104,19 @@ def execute(task, group, seed, condition, config, ask_worker):
         elif value is not None and task.utility(value) > best_visible:
             rewards[role] += 1
             best_visible = task.utility(value)
-        card = (dict(hypothesis="offline acquisition", direction="unknown",
-                     evidence=[i for i, v in history if v is not None])
-                if "default" in answer and not conflict else None)
+        card = (decision["card"].copy() if decision and decision["card"] and not conflict
+                else dict(hypothesis="offline acquisition", direction="unknown")
+                if decider is None and "default" in answer and not conflict else None)
+        if card:
+            card["evidence"] = [i for i, v in history if v is not None]
         visibility.append(history)
-        records.append(dict(turn=turn + 1, role=role, proposal=proposal, id=candidate,
+        record = dict(turn=turn + 1, role=role, proposal=proposal, id=candidate,
                             conflict=conflict, observed=value, left=oracle.status()["left"],
-                            card=card, seconds=time.monotonic() - started))
+                            card=card, seconds=time.monotonic() - started)
+        if decision:
+            record.update(calls=decision["calls"], fallback=decision["fallback"],
+                          prompt_hash=decision["prompt_hash"])
+        records.append(record)
 
     seen = oracle.status()["seen"]
     known_ids = [i for i, v in seen.items() if v is not None]
@@ -116,11 +145,20 @@ def execute(task, group, seed, condition, config, ask_worker):
             separation = task.reference["separation_sigma"]
             metrics["first_discriminating_turn"] = next(
                 (r["turn"] for r in records if separation[r["id"]] >= threshold), None)
-    return dict(task_id=task.name, unit=task.unit, family=task.family, split=task.split, group=group, seed=seed,
+    result = dict(task_id=task.name, unit=task.unit, family=task.family, split=task.split, group=group, seed=seed,
                 feedback=condition, initial=initial, records=records, visible=visibility,
                 feedback_map=permutation.tolist() if condition == "F3" else None,
                 recommendation=recommendation, metrics=metrics, stopped=None,
                 usage={"calls": 0, "tokens": 0, "estimated_cny": 0})
+    if decider is not None:
+        calls = [call for record in records for call in record.get("calls", [])]
+        result["usage"] = dict(calls=len(calls),
+                               tokens=sum(call["tokens_in"] + call["tokens_out"] for call in calls),
+                               estimated_cny=sum(call["cost_cny"] for call in calls),
+                               failures=sum(call["status"] != "ok" for call in calls),
+                               truncations=sum(call.get("finish_reason") == "length" for call in calls),
+                               fallbacks=sum(record.get("fallback", False) for record in records))
+    return result
 
 
 def rmse(predicted, observed):
@@ -196,7 +234,7 @@ def summarize(rows):
         measurements = [row["metrics"] for row in items]
         metrics = {key: float(np.mean([r[key] for r in measurements if r[key] is not None]))
                    for key in measurements[0] if any(r[key] is not None for r in measurements)}
-        if group[0] == "S2":
+        if family == "S2":
             by_seed = defaultdict(list)
             for row in items:
                 by_seed[row["seed"]].append(row["metrics"]["mechanism_correct"])

@@ -1,4 +1,5 @@
 import json
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -7,6 +8,8 @@ import numpy as np
 from pvagentlab.oracle import Oracle
 from pvagentlab.pv_replay import composition
 from pvagentlab.science import generate_science, langmuir
+from pvagentlab.phase_two_live import DecisionJournal
+from pvagentlab.phase_two import summarize
 
 
 class PhaseTwoTest(unittest.TestCase):
@@ -30,10 +33,13 @@ class PhaseTwoTest(unittest.TestCase):
     def test_langmuir_limits_and_s1_target(self):
         self.assertEqual(langmuir(np.array([0.0]), [1.0], [2.0])[0], 0)
         self.assertAlmostEqual(langmuir(np.array([1e12]), [1.0], [2.0])[0], 1.0)
+        p = np.geomspace(0.03, 30, 50)
+        np.testing.assert_allclose(langmuir(p, [1.2, 0.8], [0.4, 0.4]),
+                                   langmuir(p, [2.0], [0.4]))
         for task in (task for task in self.tasks if task.family == "S1"):
             self.assertTrue(np.isfinite(task.truth).all())
             self.assertGreater(task.truth.min(), 0)
-            self.assertGreaterEqual(float(np.min(np.abs(task.truth - task.target))), 0)
+            self.assertNotIn(int(np.argmin(np.abs(task.truth - task.target))), task.initial)
 
     def test_oracle_fixed_permuted_feedback(self):
         x = np.arange(8, dtype=float)[:, None]
@@ -56,6 +62,32 @@ class PhaseTwoTest(unittest.TestCase):
             "Perovskite_composition_c_ions_coefficients": "0.6; 2.4",
         }
         self.assertEqual(composition(row), (0.0, 0.8, 0.2, 0.2, 0.8))
+
+    def test_journal_replay_checks_prompt_and_candidate(self):
+        import hashlib
+        prompt = "test prompt"
+        entry = dict(prompt_hash=hashlib.sha256(prompt.encode()).hexdigest(),
+                     proposal=2, calls=[], card=None, fallback=False)
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "decisions.json"
+            path.write_text(json.dumps([entry]), encoding="utf-8")
+            journal = DecisionJournal(path, "example", 19, None)
+            self.assertEqual(journal({"prompt": prompt, "rank": [1, 2]}, 0), entry)
+            with self.assertRaises(ValueError):
+                journal({"prompt": "changed", "rank": [1, 2]}, 0)
+            with self.assertRaises(ValueError):
+                journal({"prompt": prompt, "rank": [1]}, 0)
+
+    def test_s2_summary_counts_both_sides(self):
+        rows = []
+        for seed, correct in [(19, (True, True)), (43, (True, False))]:
+            for side, value in enumerate(correct):
+                rows.append(dict(family="S2", split="dev", group="G4", feedback="F1",
+                                 unit="pair-0", task_id=f"pair-0-{side}", seed=seed,
+                                 metrics=dict(auc=0.5, started_optimal=False,
+                                              mechanism_correct=value)))
+        summary = summarize(rows)["summaries"][0]
+        self.assertEqual(summary["metrics"]["both_sides_correct"], 0.5)
 
 
 if __name__ == "__main__":
